@@ -164,16 +164,21 @@ def index(state: State) -> Page:
         Header("Plant Watering Tracker"),
         "Welcome! Keep your plants happy and healthy.",
         HorizontalRule(),
-        action_menu(
-            Link("View my garden", garden_view),
-            Link("Add a plant", add_plant),
-            Link("Water a plant", water_plants),
-            Link("Delete a plant", delete_plant),
-            Link("View a plant's details", view_plant),
-            Link("Filter: needs water", filter_plants),
-            Link("Care tips", care_tips),
-        ),
+        Link("View my garden", garden_view),
+        LineBreak(),
+        Link("Add a plant", add_plant),
+        LineBreak(),
+        Link("Water a plant", water_plants),
+        LineBreak(),
+        Link("Delete a plant", delete_plant),
+        LineBreak(),
+        Link("View a plant's details", view_plant),
+        LineBreak(),
+        Link("Filter: needs water", filter_plants),
+        LineBreak(),
+        Link("Care tips", care_tips),
     ])
+
 
 
 @route
