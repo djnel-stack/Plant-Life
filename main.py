@@ -20,7 +20,7 @@ from datetime import date
 
 from drafter import (
     start_server, route, Page, TextBox, SelectBox, CheckBox, Button,
-    Link, Header, HorizontalRule, Div, LineBreak,
+    Link, Header, HorizontalRule, LineBreak,
 )
 
 
@@ -134,23 +134,20 @@ def plant_names(state: State) -> list:
     return names
 
 
-def action_menu(*items) -> Div:
+def spaced(*items) -> list:
     """
-    Group links or buttons into one spaced-out block.
+    Return each item followed by a LineBreak, ready to splice into a page.
 
-    Wrapping them in a Div with padding gives each item breathing room
-    instead of letting them run together in the page's single column.
+    Drafter lays page content out in a row until something breaks the line,
+    so every link, field, and button needs its own LineBreak after it.
+    Returning a list (not a Div) keeps those breaks at the top level of the
+    page content, where they actually take effect.
     """
-    spaced = []
+    out = []
     for item in items:
-        spaced.append(item)
-        spaced.append(LineBreak())
-    return Div(spaced, style="padding: 8px 0; line-height: 2.2;")
-
-
-def form_block(*items) -> Div:
-    """Same idea as action_menu, but for a form's inputs and its button."""
-    return Div(list(items), style="padding: 12px 0; line-height: 2.2;")
+        out.append(item)
+        out.append(LineBreak())
+    return out
 
 
 # ============================================================
@@ -160,19 +157,19 @@ def form_block(*items) -> Div:
 @route
 def index(state: State) -> Page:
     """Home page: links to every other part of the site."""
-    return Page(state, [
-        Header("Plant Watering Tracker"),
-        "Welcome! Keep your plants happy and healthy.",
-        HorizontalRule(),
-        Link("View my garden", garden_view), LineBreak(),
-        Link("Add a plant", add_plant), LineBreak(),
-        Link("Water a plant", water_plants), LineBreak(),
-        Link("Delete a plant", delete_plant), LineBreak(),
-        Link("View a plant's details", view_plant), LineBreak(),
-        Link("Filter: needs water", filter_plants), LineBreak(),
+    content = [Header("Plant Watering Tracker")]
+    content.append("Welcome! Keep your plants happy and healthy.")
+    content.append(HorizontalRule())
+    content += spaced(
+        Link("View my garden", garden_view),
+        Link("Add a plant", add_plant),
+        Link("Water a plant", water_plants),
+        Link("Delete a plant", delete_plant),
+        Link("View a plant's details", view_plant),
+        Link("Filter: needs water", filter_plants),
         Link("Care tips", care_tips),
-    ])
-
+    )
+    return Page(state, content)
 
 
 @route
@@ -182,7 +179,8 @@ def garden_view(state: State) -> Page:
 
     Plants are ordered by urgency so the ones needing water appear first.
     """
-    content = [Header("Your Garden"), action_menu(Link("Back home", index))]
+    content = [Header("Your Garden")]
+    content += spaced(Link("Back home", index))
 
     if len(state.plants) == 0:
         content.append("You haven't added any plants yet.")
@@ -194,6 +192,7 @@ def garden_view(state: State) -> Page:
                 + "watered " + str(days_since_watered(plant)) + " day(s) ago, "
                 + "cycle: every " + str(plant.watering_cycle) + " day(s)"
             )
+            content.append(LineBreak())
 
     return Page(state, content)
 
@@ -223,11 +222,13 @@ def add_plant(state: State, name: str = "", cycle: str = "", species: str = "") 
             state.plants.append(new_plant)
             return garden_view(state)
 
-    content = [Header("Add a Plant"), action_menu(Link("Back home", index))]
+    content = [Header("Add a Plant")]
+    content += spaced(Link("Back home", index))
     if error != "":
         content.append(error)
+        content.append(LineBreak())
 
-    content.append(form_block(
+    content += spaced(
         "Name:",
         TextBox("name", name),
         "Watering cycle (days):",
@@ -235,7 +236,7 @@ def add_plant(state: State, name: str = "", cycle: str = "", species: str = "") 
         "Species:",
         TextBox("species", species),
         Button("Add plant", add_plant),
-    ))
+    )
     return Page(state, content)
 
 
@@ -248,11 +249,11 @@ def delete_plant(state: State, plant_name: str = "") -> Page:
     removes it from the inventory.
     """
     if len(state.plants) == 0:
-        return Page(state, [
-            Header("Delete a Plant"),
-            "There are no plants to delete.",
-            action_menu(Link("Back home", index)),
-        ])
+        content = [Header("Delete a Plant")]
+        content.append("There are no plants to delete.")
+        content.append(LineBreak())
+        content += spaced(Link("Back home", index))
+        return Page(state, content)
 
     if plant_name != "":
         plant = find_plant(state, plant_name)
@@ -260,14 +261,13 @@ def delete_plant(state: State, plant_name: str = "") -> Page:
             state.plants.remove(plant)
         return garden_view(state)
 
-    return Page(state, [
-        Header("Delete a Plant"),
-        action_menu(Link("Back home", index)),
-        form_block(
-            SelectBox("plant_name", plant_names(state)),
-            Button("Delete plant", delete_plant),
-        ),
-    ])
+    content = [Header("Delete a Plant")]
+    content += spaced(Link("Back home", index))
+    content += spaced(
+        SelectBox("plant_name", plant_names(state)),
+        Button("Delete plant", delete_plant),
+    )
+    return Page(state, content)
 
 
 @route
@@ -279,11 +279,11 @@ def water_plants(state: State, plant_name: str = "", confirm: bool = False) -> P
     When confirmed, the plant's last_watered date is reset to today.
     """
     if len(state.plants) == 0:
-        return Page(state, [
-            Header("Water a Plant"),
-            "You haven't added any plants yet.",
-            action_menu(Link("Add a plant", add_plant)),
-        ])
+        content = [Header("Water a Plant")]
+        content.append("You haven't added any plants yet.")
+        content.append(LineBreak())
+        content += spaced(Link("Add a plant", add_plant))
+        return Page(state, content)
 
     if plant_name != "" and confirm:
         plant = find_plant(state, plant_name)
@@ -291,5 +291,107 @@ def water_plants(state: State, plant_name: str = "", confirm: bool = False) -> P
             plant.last_watered = date.today()
         return garden_view(state)
 
-    return Page(stat
+    content = [Header("Water a Plant")]
+    content += spaced(Link("Back home", index))
+    content += spaced(
+        SelectBox("plant_name", plant_names(state)),
+        CheckBox("confirm", False),
+        "I watered this plant today",
+        Button("Mark as watered", water_plants),
+    )
+    return Page(state, content)
 
+
+@route
+def view_plant(state: State, plant_name: str = "") -> Page:
+    """
+    View plant page.
+
+    Shows every attribute of the selected plant. The chosen plant is also
+    stored in state.selected so other pages could reuse it.
+    """
+    if len(state.plants) == 0:
+        content = [Header("View a Plant")]
+        content.append("You haven't added any plants yet.")
+        content.append(LineBreak())
+        content += spaced(Link("Add a plant", add_plant))
+        return Page(state, content)
+
+    if plant_name != "":
+        plant = find_plant(state, plant_name)
+        if plant is not None:
+            state.selected = plant
+            content = [Header(plant.name)]
+            content += spaced(Link("Back home", index))
+            content += spaced(
+                "Species: " + plant.species,
+                "Watering cycle: every " + str(plant.watering_cycle) + " day(s)",
+                "Last watered: " + str(plant.last_watered),
+                "Days since watering: " + str(days_since_watered(plant)),
+                "Status: " + status_label(plant),
+            )
+            return Page(state, content)
+
+    content = [Header("View a Plant")]
+    content += spaced(Link("Back home", index))
+    content += spaced(
+        SelectBox("plant_name", plant_names(state)),
+        Button("View plant", view_plant),
+    )
+    return Page(state, content)
+
+
+@route
+def filter_plants(state: State) -> Page:
+    """
+    Filter page: show only the plants that need water, most urgent first.
+    """
+    thirsty = []
+    for plant in sorted_plants(state.plants):
+        if needs_water(plant):
+            thirsty.append(plant)
+
+    content = [Header("Plants That Need Water")]
+    content += spaced(Link("Back home", index))
+
+    if len(thirsty) == 0:
+        content.append("Nothing needs water right now. Nice work!")
+    else:
+        for plant in thirsty:
+            content.append(
+                plant.name + " — " + str(urgency(plant)) + " day(s) overdue"
+            )
+            content.append(LineBreak())
+
+    return Page(state, content)
+
+
+@route
+def care_tips(state: State, species: str = "") -> Page:
+    """
+    Care tips page.
+
+    A select box lists the species the site knows about. The matching tip
+    is pulled from the state.care_tips dictionary.
+    """
+    if species != "":
+        tip = state.care_tips.get(species, "No tips available for that species yet.")
+        content = [Header("Care Tips: " + species)]
+        content += spaced(Link("Back home", index))
+        content.append(tip)
+        return Page(state, content)
+
+    content = [Header("Care Tips")]
+    content += spaced(Link("Back home", index))
+    content += spaced(
+        SelectBox("species", list(state.care_tips.keys())),
+        Button("Show tips", care_tips),
+    )
+    return Page(state, content)
+
+
+# ============================================================
+# 4) RUN THE APP
+# ============================================================
+
+start_server(State())
